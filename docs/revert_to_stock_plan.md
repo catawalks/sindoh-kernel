@@ -371,7 +371,7 @@ After stage 2's RODIN_200730_2 update the stick's `_update_rodin` folder was
 gone (the stage-3 initramfs, mounting it read-only, saw every other folder
 but that one). Windows `chkdsk` (read-only) found the volume dirty,
 109,880 KB of lost chains in 58 pieces, and one other broken entry. A copy
-of the stick was taken first (D:\DP200\backup\usb_stick_copy_20261107, local
+of the stick was taken first (D:\DP200\backup\usb_stick_backups\usb_stick_20261107, local
 only), then `chkdsk /f`. The recovered FOUND.000 pieces are the lost folder
 and what the update wrote onto the stick:
 - image.app and image.bin (prefix-equal to the zip's), their .md5 files;
