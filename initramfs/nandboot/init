@@ -112,9 +112,15 @@ revert() {
 	while :; do sleep 3600; done
 }
 
-# The root: a marked card/stick partition first, then mtd6
+# The root: a marked card/stick partition first, then mtd6. In mtd6 only
+# our own root will do (init.mainline): Sindoh's has a /sbin/init too, and
+# would be found there by our kernel after a return to stock that stopped
+# before mtd0; it can't run on this kernel, so that is "no working root"
+# and the prompt below. A card marked by hand may bring any init.
 use_root() {
-	[ -x "/newroot$INIT" ] || [ -x /newroot/sbin/init ] || return 1
+	if [ ! -x "/newroot$INIT" ]; then
+		[ "$1" != ubi0:filesystem ] && [ -x /newroot/sbin/init ] || return 1
+	fi
 	[ -x "/newroot$INIT" ] || INIT=/sbin/init
 	say "root: $1"
 	return 0

@@ -33,11 +33,13 @@ run() {	# $1 = scenario name, the rest: variables of the scenario
 			case $d in
 			ubi0:filesystem) [ "${UBIROOT:-}" ] || return 1
 				[ "$UBIROOT" = revert ] && : > "$m/.dp200-revert"
+				[ "$UBIROOT" = stock ] && { mkdir -p "$m/sbin"; : > "$m/sbin/init"; chmod +x "$m/sbin/init"; return 0; }
 				[ "$UBIROOT" = broken ] || { mkdir -p "$m/etc/dp200" "$m/run"
 				: > "$m/etc/dp200/init.mainline"; chmod +x "$m/etc/dp200/init.mainline"; } ;;
 			remount,rw) return 0 ;;
 			"${CARD:-none}") : > "$m/.dp200-root"; mkdir -p "$m/etc/dp200" "$m/run"
 				[ "${CARDREV:-}" ] && : > "$m/.dp200-revert"
+				[ "${CARDPLAIN:-}" ] && { mkdir -p "$m/sbin"; : > "$m/sbin/init"; chmod +x "$m/sbin/init"; echo "$d" > "$T/mounted"; return 0; }
 				: > "$m/etc/dp200/init.mainline"; chmod +x "$m/etc/dp200/init.mainline" ;;
 			*) return 1 ;;
 			esac
@@ -99,6 +101,11 @@ run "broken root, held" UBIROOT=broken TOUCH=yes
 run "broken root + Sindoh stick, held" UBIROOT=broken STICKDEV="${STK:-x}" STICKFILE=update.she TOUCH=yes
 want="SHELL reboot -f"
 run "broken root, not held" UBIROOT=broken TOUCH=no
+run "stock root in mtd6, not held" UBIROOT=stock TOUCH=no
+want="REVERT window=none reboot -f"
+run "stock root in mtd6, held" UBIROOT=stock TOUCH=yes
+want="switch_root /newroot /sbin/init (root /dev/mmcblk0p1) window=none ubi0 detached"
+run "marked card with a plain /sbin/init" UBIROOT=stock CARD="${SD:-x}" CARDPLAIN=1
 want="REVERT window=none SHELL STOPPED"
 run "revert fails" UBIROOT=revert REVRC=1
 [ $FAILS = 0 ] && echo "decisions: all as expected" || echo "decisions: $FAILS FAILED"
