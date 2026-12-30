@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * DP200 hang analysis (docs/kernel/nandboot_hang_analysis.md, nandps4):
+ * DP200 hang analysis (docs/history/nandboot_hang_analysis.md, nandps4):
  * a platform driver that binds nothing, registered at postcore_initcall
  * as ramoops_init registers ramoops_driver. With
  * CONFIG_MV61X0_DUMMY_PDRV_AS_RAMOOPS it takes ramoops' name and OF match

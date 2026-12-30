@@ -10,7 +10,7 @@
 #   VARIANT=gpio            $OUT/m1-gpio.uimg      GPIO banks, nothing driven
 #   VARIANT=eth             $OUT/m1-eth.uimg       small Ethernet + kexec loader
 #   VARIANT=nandboot        $OUT/m1-nandboot.uimg  for mtd0: full + NAND
-#     HANGTEST=up|wrap|errata|errata-dbg|wifidbg|wifitrace|nanddbg|nandirq|nandpcs|nandab|nandtick|nandpte|nandup|nandmb|nandfa|nandwdt|nandram|nandres|nandrnc|nandrso|nandrwb|nandrmv|nandps0|nandps1|nandpad|nandpad2|nandps2|nandps3|nandsz|nandrs|nandps4|nanddrv|nanddrv2|nandupw  $OUT/m1-nandboot-<t>.uimg  hang tests
+#     HANGTEST=up|wrap|errata|errata-dbg|wifidbg|wifitrace|nanddbg|nandirq|nandpcs|nandab|nandtick|nandpte|nandup|nandmb|nandfa|nandwdt|nandram|nandres|nandrnc|nandrso|nandrwb|nandrmv|nandps0|nandps1|nandpad|nandpad2|nandps2|nandps3|nandsz|nandrs|nandps4|nanddrv|nanddrv2|nandupw|nand6011|nand6011ps|nandclrex|nanddsb  $OUT/m1-nandboot-<t>.uimg  hang tests
 #                           writes, root/revert initramfs, no 8782 firmware
 #
 # A variant merges variants/<v>.config after m1.config, uses
@@ -64,9 +64,14 @@ else
 	KOUT=$WORK/build-m1-$VARIANT
 	IRFS=$WORK/initramfs-m1-$VARIANT
 fi
-# HANGTEST=up|wrap|errata|errata-dbg|wifidbg|wifitrace|nanddbg|nandirq|nandpcs|nandab|nandtick|nandpte|nandup|nandmb|nandfa|nandwdt|nandram|nandres|nandrnc|nandrso|nandrwb|nandrmv|nandps0|nandps1|nandpad|nandpad2|nandps2|nandps3|nandsz|nandrs|nandps4|nanddrv|nanddrv2|nandupw (VARIANT=nandboot only): the test images of
-# docs/nandboot_hang_analysis.md, variants/nandboot-$HANGTEST.config
+# HANGTEST=up|wrap|errata|errata-dbg|wifidbg|wifitrace|nanddbg|nandirq|nandpcs|nandab|nandtick|nandpte|nandup|nandmb|nandfa|nandwdt|nandram|nandres|nandrnc|nandrso|nandrwb|nandrmv|nandps0|nandps1|nandpad|nandpad2|nandps2|nandps3|nandsz|nandrs|nandps4|nanddrv|nanddrv2|nandupw|nand6011|nand6011ps|nandclrex|nanddsb (VARIANT=nandboot only): the test images of
+# docs/history/nandboot_hang_analysis.md, variants/nandboot-$HANGTEST.config
 # on top of nandboot, e.g. $OUT/m1-nandboot-up.uimg; own build tree
+# nandboot.config itself has the two-CPU fix since 2026-11-11 (6011, clrex,
+# dsb sy). The variants made before that inherit it, so they no longer build
+# the images tested in November, except nandwdt, nandps3, nand6011, nand6011ps
+# and nandclrex, which switch the barriers off again (clrex stays: it is under
+# the same option as 6011).
 if [ -n "${HANGTEST:-}" ]; then
 	if [ "$VARIANT" != nandboot ] ||
 	   [ ! -f "$M1/variants/nandboot-$HANGTEST.config" ]; then

@@ -2,7 +2,7 @@
 /*
  * Sindoh DP200: the boot progress bar over U-Boot's boot logo, as the vendor
  * kernel's panel driver draws it (mv61tft rodin_progress_bar, from the 3.2
- * kernel image: docs/kernel/debian_root_boot.md).
+ * kernel image: docs/debian_root_boot.md).
  *
  * In the 800x480 RGB565 buffer (the panel is mounted in portrait, so this
  * is a horizontal bar on screen): a rounded outline at columns 306-319, rows

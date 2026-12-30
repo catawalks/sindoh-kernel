@@ -31,7 +31,7 @@ static void __iomem *mv61x0_mc;
 
 /*
  * mv61x0.mc_drain (0644): 0 skips the drain write, for the hang analysis
- * (docs/kernel/nandboot_hang_analysis.md, hang 12). On by default.
+ * (docs/history/nandboot_hang_analysis.md, hang 12). On by default.
  */
 static bool mv61x0_mc_drain = true;
 module_param_named(mc_drain, mv61x0_mc_drain, bool, 0644);

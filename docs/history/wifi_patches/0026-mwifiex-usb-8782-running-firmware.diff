@@ -1,0 +1,145 @@
+--- a/drivers/net/wireless/marvell/mwifiex/usb.c	2026-11-11 13:02:41.746896090 -0500
++++ b/drivers/net/wireless/marvell/mwifiex/usb.c	2026-11-11 13:03:27.612012433 -0500
+@@ -1480,10 +1480,12 @@
+ 	struct fw_data *fwdata;
+ 	struct fw_sync_header sync_fw;
+ 	u8 check_winner = 1;
+-
+ #ifdef CONFIG_MWIFIEX_USB_8782_START
+-	if (le16_to_cpu(((struct usb_card_rec *)adapter->card)->udev->descriptor.idProduct) ==
+-	    USB8782_PID && !usb8782_winner)
++	struct usb_card_rec *card = adapter->card;
++	bool is_8782 = le16_to_cpu(card->udev->descriptor.idProduct) ==
++		       USB8782_PID;
++
++	if (is_8782 && !usb8782_winner)
+ 		check_winner = 0;
+ #endif
+ 	if (!firmware) {
+@@ -1564,6 +1566,34 @@
+ 			memcpy(&sync_fw, recv_buff,
+ 			       sizeof(struct fw_sync_header));
+ 
++#ifdef CONFIG_MWIFIEX_USB_8782_START
++			/*
++			 * 8782 without a winner probe: the boot ROM answers
++			 * the first block with a sync header (0 = block
++			 * taken). A firmware that already runs (module
++			 * reload, no power cycle) answers with one of its
++			 * own frames instead. Then there is nothing to
++			 * download.
++			 */
++			if (is_8782 && !check_winner && !fw_seqnum) {
++				u32 type = le32_to_cpu(sync_fw.cmd);
++
++				dev_info(adapter->dev,
++					 "8782: first reply, %u bytes: %*ph\n",
++					 len, (int)min_t(u32, len, 32),
++					 recv_buff);
++				if (type == MWIFIEX_USB_TYPE_CMD ||
++				    type == MWIFIEX_USB_TYPE_EVENT) {
++					dev_info(adapter->dev,
++						 "8782: firmware already runs, no download\n");
++					card->usb_boot_state =
++						USB8XXX_FW_READY;
++					tlen = 0;
++					ret = 0;
++					goto cleanup;
++				}
++			}
++#endif
+ 			/* check 1st firmware block resp for highest bit set */
+ 			if (check_winner) {
+ #ifdef CONFIG_MWIFIEX_USB_8782_START
+@@ -1577,6 +1607,11 @@
+ 						    "USB is not the winner %#x\n",
+ 						    sync_fw.cmd);
+ 
++#ifdef CONFIG_MWIFIEX_USB_8782_START
++					if (is_8782)
++						card->usb_boot_state =
++							USB8XXX_FW_READY;
++#endif
+ 					/* returning success */
+ 					ret = 0;
+ 					goto cleanup;
+@@ -1623,7 +1658,33 @@
+  * INIT_DONE, something else, or nothing. A failure here is only logged;
+  * FUNC_INIT follows either way, so the two cases can be compared.
+  */
+-static void mwifiex_usb_8782_ready(struct mwifiex_adapter *adapter)
++/*
++ * A running firmware sends no INIT_DONE. Read away whatever it has queued
++ * on EP1 IN (the rest of its reply to our first block, an old response) so
++ * that the first command's response is the next thing on the endpoint.
++ */
++static void mwifiex_usb_8782_drain(struct mwifiex_adapter *adapter)
++{
++	u8 *buf = kzalloc(MWIFIEX_RX_CMD_BUF_SIZE, GFP_KERNEL);
++	int i;
++
++	if (!buf)
++		return;
++	for (i = 0; i < 8; i++) {
++		u32 len = MWIFIEX_RX_CMD_BUF_SIZE;
++
++		if (mwifiex_read_data_sync(adapter, buf, &len,
++					   MWIFIEX_USB_EP_CMD_EVENT, 50))
++			break;
++		dev_info(adapter->dev, "8782: drained %u bytes: %*ph\n",
++			 len, (int)min_t(u32, len, 32), buf);
++	}
++	dev_info(adapter->dev, "8782: EP1 IN drained, %d transfers\n", i);
++	kfree(buf);
++}
++
++static void mwifiex_usb_8782_ready(struct mwifiex_adapter *adapter,
++				   bool running)
+ {
+ 	ktime_t t0 = ktime_get();
+ 	u32 len = MWIFIEX_RX_CMD_BUF_SIZE;
+@@ -1631,6 +1692,10 @@
+ 	u8 *buf;
+ 	int ret;
+ 
++	if (running) {
++		mwifiex_usb_8782_drain(adapter);
++		goto armed;
++	}
+ 	buf = kzalloc(len, GFP_KERNEL);
+ 	if (!buf)
+ 		return;
+@@ -1655,7 +1720,7 @@
+ 				    (int)min_t(u32, len, 32), buf);
+ 	}
+ 	kfree(buf);
+-
++armed:
+ 	usb8782_dump_adapter = adapter;
+ 	usb8782_dump_armed = true;
+ 	atomic_set(&usb8782_trace_left, usb8782_trace);
+@@ -1736,13 +1801,20 @@
+ 		 */
+ 		if (le16_to_cpu(card->udev->descriptor.idProduct) ==
+ 		    USB8782_PID) {
+-			card->usb_boot_state = USB8XXX_FW_READY;
+ #ifdef CONFIG_MWIFIEX_USB_8782_START
+-			if (usb8782_ready_ms)
+-				mwifiex_usb_8782_ready(adapter);
++			/* set by the download when a firmware already runs */
++			bool running = card->usb_boot_state ==
++				       USB8XXX_FW_READY;
++
++			card->usb_boot_state = USB8XXX_FW_READY;
++			if (running || usb8782_ready_ms)
++				mwifiex_usb_8782_ready(adapter, running);
+ 			else
+-#endif
+ 				msleep(500);
++#else
++			card->usb_boot_state = USB8XXX_FW_READY;
++			msleep(500);
++#endif
+ 		}
+ 
+ 		/* Boot state changes after successful firmware download */

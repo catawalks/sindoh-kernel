@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * DP200 hang analysis (docs/kernel/nandboot_hang_analysis.md, hang 24):
+ * DP200 hang analysis (docs/history/nandboot_hang_analysis.md, hang 24):
  * zero padding linked where lib/reed_solomon/ would be
  * (CONFIG_MV61X0_LAYOUT_PAD), so that a kernel without pstore gets the
  * layout of one with it. Nothing reads or runs it. The initcall only

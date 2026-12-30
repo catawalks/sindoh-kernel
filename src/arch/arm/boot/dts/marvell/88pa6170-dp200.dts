@@ -126,7 +126,7 @@
 		 * DDR controller. The vendor kernel writes 0x01010101 to +0x530
 		 * on every mb() (its "outer cache sync"); mv61x0.c does the same
 		 * from soc_mb when this node is enabled. On, as in stock: the A/B
-		 * test showed no measurable cost (docs/mcsync_ab_test.md).
+		 * test showed no measurable cost (docs/history/mcsync_ab_test.md).
 		 */
 		mc: memory-controller@fa300000 {
 			compatible = "marvell,88pa6170-ddr";
@@ -144,7 +144,7 @@
 		 * all read-only. ECC: the controller's BCH as stock uses it, 4
 		 * bits per 512 bytes in one 2048-byte chunk (32 spare + 30 ECC
 		 * bytes), read with 3-word commands (patch 0006, bch_v1;
-		 * docs/nand_bch_plan.md). Raw reads: mtdraw.
+		 * docs/history/nand_bch_plan.md). Raw reads: mtdraw.
 		 */
 		nand_controller: nand-controller@f9082000 {
 			compatible = "marvell,88pa6170-nand-controller";

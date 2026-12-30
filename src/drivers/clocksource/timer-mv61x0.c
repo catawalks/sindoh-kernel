@@ -194,7 +194,7 @@ static irqreturn_t mv61x0_timer_interrupt(int irq, void *dev_id)
 }
 
 /*
- * Tick check, for debug images only (docs/kernel/nandboot_hang_analysis.md,
+ * Tick check, for debug images only (docs/history/nandboot_hang_analysis.md,
  * hang 9): timer_mv61x0.tick_check=MS runs timer 3 every MS ms, with its
  * interrupt on CPU1, and watches timer 1's interrupt count. Timer 1 is the
  * only tick: CPU1's comes from CPU0 by broadcast IPI, so if timer 1's
@@ -336,7 +336,7 @@ static struct notifier_block mv61x0_restart_nb = {
 };
 
 /*
- * Hang watchdog, for debug images only (docs/kernel/nandboot_hang_analysis.md;
+ * Hang watchdog, for debug images only (docs/history/nandboot_hang_analysis.md;
  * each run needs the owner's OK): timer_mv61x0.hang_wdt=SECONDS arms the
  * watchdog on timer 0 at late_initcall, and a kworker kicks it every 5 s the
  * way the vendor's service_watchdog_timer does (low nibble toggled, enable
