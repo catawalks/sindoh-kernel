@@ -684,7 +684,10 @@ This happened when mwifiex was built in and probed from the initramfs:
 So software can't power-cycle or hardware-reset the 8782. The only
 possibilities left are below; each needs one read-only check on the
 printer.
-- **Hub port power.** The 8782 sits on port 1 of the Terminus 1a40:0101
+- **Hub port power: measured 2026-12-30, it does not reach the module**
+  (ganged switching claimed, not wired; the root port the same:
+  [../wifi_88w8782.md](../wifi_88w8782.md)). The text as written before:
+  The 8782 sits on port 1 of the Terminus 1a40:0101
   hub (2-1). If the hub does per-port power switching *and* the board
   wires it, the kernel can turn port 1's VBUS off and on. Check: read the
   hub descriptor's `wHubCharacteristics` (bits 1:0: 00 ganged, 01
