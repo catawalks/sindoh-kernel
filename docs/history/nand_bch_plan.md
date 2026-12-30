@@ -156,7 +156,8 @@ Two controller details found on the way, now in patch 0010:
 - **AUTO_RS (NDCB0 bit 25) on page programs**, as the vendor sets it
   (prepare_read_prog_cmd |= 0x2200000).
 - **No STATUS command after a program.** The program itself ends with CMDD
-  after ~7.6 ms (NDSR 0x1d00). A separate STATUS command (mainline's
+  after ~7.6 ms (NDSR 0x1d00; note of 2026-12-30: that time was the 10 ms
+  timer tick of our own sleeping wait, not the chip, see patch 0029). A separate STATUS command (mainline's
   nand_status_op) is then never answered, which is what timed out
   ("Timeout on CMDD"). With AUTO_RS the controller has already read the
   status: a failed program sets BBD (NDSR bit 6). So bch_v1 waits for

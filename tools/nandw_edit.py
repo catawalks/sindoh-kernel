@@ -330,7 +330,8 @@ rep("""	/* NFCv2 needs more information about the operation being executed */
 	ret = marvell_nfc_end_cmd(chip, NDSR_WRDREQ,""")
 
 # 7. bch_v1 program completion. Measured on the 88PA6170: the program
-# ends with CMDD (NDSR 0x1d00: CMDD, PAGED, RDY) after ~7.6 ms, and the
+# ends with CMDD (NDSR 0x1d00: CMDD, PAGED, RDY) after ~7.6 ms (the 10 ms
+# timer tick of our own sleeping wait, not the chip: patch 0029), and the
 # AUTO_RS status read is the controller's (BBD on a failed program), as in
 # the vendor driver. A separate STATUS command after it is never answered
 # (CMDD times out), so bch_v1 stops at CMDD/BBD.

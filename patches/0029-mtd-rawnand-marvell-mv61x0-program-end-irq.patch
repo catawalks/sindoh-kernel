@@ -1,0 +1,111 @@
+From: catawalks <59056948+catawalks@users.noreply.github.com>
+Subject: [PATCH] mtd: rawnand: marvell: mv61x0: end of a program by interrupt
+
+The wait for the end of a page program (patch 0010) read NDSR with a 100 us
+sleep in between. With HZ=100 and no high-resolution timers that sleep lasts
+until the next timer tick, so every 2 KiB page took 10 ms: 94.6 to 94.9
+pages per second measured on the NAND root (0.19 MB/s of random data,
+2026-12-30), with the CPUs idle.
+
+Wait for CMDD or BBD by interrupt, as the vendor 3.2 driver does
+(mv61x0_nand_do_cmd() enables both after the data and sleeps up to 200 ms),
+and as the reads do since patch 0016. A panic write polls without sleeping.
+marvell_nand.prog_irq=0 brings the old wait back at run time, and
+marvell_nand.prog_stats counts pages, time and missed interrupts, to compare
+the two.
+---
+--- a/drivers/mtd/nand/raw/marvell_nand.c
++++ b/drivers/mtd/nand/raw/marvell_nand.c
+@@ -174,6 +174,7 @@
+ #define NDSR_CORERR		BIT(3)
+ #define NDSR_UNCERR		BIT(4)
+ #define NDSR_CMDD(cs)		BIT(8 - cs)
++#define NDSR_BBD(cs)		BIT(6 - cs)
+ #define NDSR_RDY(rb)		BIT(11 + rb)
+ #define NDSR_ERRCNT(x)		((x >> 16) & 0x1F)
+ 
+@@ -1326,7 +1327,8 @@
+ 
+ 	if (st & (NDSR_RDY(0) | NDSR_RDY(1)))
+ 		complete(&nfc->complete);
+-	else if (st & ien & (NDSR_RDDREQ | NDSR_UNCERR))
++	else if (st & ien & (NDSR_RDDREQ | NDSR_UNCERR |
++			     NDSR_CMDD(0) | NDSR_CMDD(1) | NDSR_BBD(0)))
+ 		complete(&nfc->complete);
+ 
+ 	return IRQ_HANDLED;
+@@ -1977,23 +1979,66 @@
+  * bch_v1: end of a page program (AUTO_RS). Wait up to 200 ms, the vendor
+  * driver's timeout, for CMDD (done) or BBD (the automatic status read saw
+  * the program fail).
+- */
++ *
++ * As the vendor driver does, sleep until the controller raises one of the
++ * two. A poll with a sleep between the reads costs a whole timer tick here
++ * (HZ=100, no high-resolution timers), so it wrote one page every 10 ms;
++ * and polling NDSR without a sleep would hold the CPU for the whole program
++ * time (no preemption). prog_irq=0 brings back the sleeping poll.
++ */
++static bool bch_v1_prog_irq = true;
++module_param_named(prog_irq, bch_v1_prog_irq, bool, 0644);
++MODULE_PARM_DESC(prog_irq,
++		 "88PA6170: wait for the end of a page program by interrupt like the vendor driver (0: poll NDSR once per timer tick)");
++
++/* pages, total us, longest us, waits that ended without the interrupt */
++static uint bch_v1_prog[4];
++static int bch_v1_prog_n = ARRAY_SIZE(bch_v1_prog);
++module_param_array_named(prog_stats, bch_v1_prog, uint, &bch_v1_prog_n, 0644);
++MODULE_PARM_DESC(prog_stats, "88PA6170 page programs: pages, total us, longest us, missed interrupts (write zeros to reset)");
++
++#define BCH_V1_PROG_TIMEOUT_MS	200
++
+ static int marvell_nfc_bch_v1_wait_prog(struct nand_chip *chip)
+ {
+ 	struct marvell_nfc *nfc = to_marvell_nfc(chip->controller);
+-	u32 cmdd = NDSR_CMDD(to_nand_sel(to_marvell_nand(chip))->ndcb0_csel);
+-	u32 bbd = BIT(6);	/* CS0 bad block detect */
++	u32 done = NDSR_CMDD(to_nand_sel(to_marvell_nand(chip))->ndcb0_csel) |
++		   NDSR_BBD(0);
++	ktime_t start = ktime_get();
++	unsigned int us;
+ 	u32 st;
+-	int ret;
++	int ret = 0;
+ 
+-	ret = readl_relaxed_poll_timeout(nfc->regs + NDSR, st,
+-					 st & (cmdd | bbd), 100, 200000);
++	if (nand_to_mtd(chip)->oops_panic_write) {
++		/* no interrupts, no scheduling any more */
++		ret = readl_relaxed_poll_timeout_atomic(nfc->regs + NDSR, st,
++							st & done, 10,
++							BCH_V1_PROG_TIMEOUT_MS * 1000);
++	} else if (bch_v1_prog_irq) {
++		init_completion(&nfc->complete);
++		marvell_nfc_enable_int(nfc, done);
++		if (!wait_for_completion_timeout(&nfc->complete,
++				msecs_to_jiffies(BCH_V1_PROG_TIMEOUT_MS) + 1))
++			bch_v1_prog[3]++;
++		marvell_nfc_disable_int(nfc, done);
++		st = readl_relaxed(nfc->regs + NDSR);
++		if (!(st & done))
++			ret = -ETIMEDOUT;
++	} else {
++		ret = readl_relaxed_poll_timeout(nfc->regs + NDSR, st,
++						 st & done, 100,
++						 BCH_V1_PROG_TIMEOUT_MS * 1000);
++	}
++	us = ktime_us_delta(ktime_get(), start);
++	bch_v1_prog[0]++;
++	bch_v1_prog[1] += us;
++	bch_v1_prog[2] = max(bch_v1_prog[2], us);
+ 	if (ret) {
+ 		dev_err(nfc->dev, "program: no CMDD (NDSR 0x%08x)\n", st);
+ 		return -ETIMEDOUT;
+ 	}
+-	writel_relaxed(st & (cmdd | bbd), nfc->regs + NDSR);
+-	if (st & bbd) {
++	writel_relaxed(st & done, nfc->regs + NDSR);
++	if (st & NDSR_BBD(0)) {
+ 		dev_err(nfc->dev, "program failed (NDSR 0x%08x)\n", st);
+ 		return -EIO;
+ 	}
